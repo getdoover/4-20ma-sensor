@@ -95,11 +95,29 @@ class Sensor420maUI(ui.UI):
         elif alarm_type is AlarmType.less_than:
             self.alarm_point.display_name = "Low Alarm Point"
 
+        self._setup_gauge()
         self._seed_alarm_defaults()
         self.alarm_status.hidden = not enabled or self.config.alarm_enable_tag is None
         self.sensor_status.hidden = not self.config.sensor_fault_alarm_enabled.value
 
         self._setup_sensor_calibration()
+
+    def _setup_gauge(self):
+        """Draw the reading as a gauge when Display Ranges are configured.
+
+        With none configured the reading is left as the plain value it has
+        always been.
+        """
+        bands = self.config.gauge_ranges
+        if not bands:
+            return
+        self.curr_val.ranges = [
+            ui.Range(label=label or None, min_val=low, max_val=high, colour=colour)
+            for label, low, high, colour in bands
+        ]
+        self.curr_val.form = (
+            ui.Widget.linear if self.config.gauge_is_linear else ui.Widget.radial
+        )
 
     def _seed_alarm_defaults(self):
         """Show the configured default setpoints on sliders never moved.

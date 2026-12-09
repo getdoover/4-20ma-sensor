@@ -30,6 +30,8 @@ Convert a 4-20mA signal to a value in the UI. Provide units, measuring range, an
 | **Max Range** | The physical value corresponding to 20mA signal | `100.0` |
 | **Measurement Units** | Units for the sensor measurement | `None` |
 | **Enable Signal Filtering** | Enable digital filtering to smooth readings | `true` |
+| **Display Ranges** (`display_ranges`) | Optional coloured bands (label, from, to, colour) that turn the reading into a gauge spanning the bands. Rows missing either end are skipped. Leave empty for a plain reading | none |
+| **Gauge Type** (`gauge_type`) | `Radial` or `Linear`. Only used when Display Ranges are configured | `Radial` |
 | **Operator Sensor Calibration** | Let operators adjust Range Low, Range High and an Offset on site (see below) | `false` |
 | **Sensor Fault Alarm Enabled** (`sensor_fault_alarm_enabled`) | Notify when the loop current stays below 3.5 mA (broken wire or failed transmitter) for the Alarm Grace Period. Uses the alarm's grace period and re-notify interval | `false` |
 
@@ -126,6 +128,7 @@ This is a standalone app with no dependencies on other Doover apps.
 - Optional alarm gate: only alarm while another app's tag (e.g. engine RPM) is above a threshold, after a delay.
 - Optional default low/high setpoints, used until an operator moves the alarm slider.
 - Optional sensor fault alarm when the loop current stays below 3.5 mA.
+- Optional display ranges: coloured bands that show the reading as a radial (default) or linear gauge.
 - **Behaviour change:** an Alarm Re-notify Interval of `0` now means "never re-notify". It used to re-notify on every sample.
 
 ### v1.0.0
