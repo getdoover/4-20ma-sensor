@@ -32,6 +32,69 @@ class OptionalTagRef(config.TagRef):
         super().load_data(data)
 
 
+# Band colours the gauge can draw (pydoover.ui.Colour), first is the default.
+RANGE_COLOURS = (
+    "green",
+    "yellow",
+    "red",
+    "blue",
+    "orange",
+    "grey",
+    "limegreen",
+    "tomato",
+    "purple",
+    "magenta",
+)
+
+GAUGE_RADIAL = "Radial"
+GAUGE_LINEAR = "Linear"
+GAUGE_TYPES = [GAUGE_RADIAL, GAUGE_LINEAR]
+
+
+class NullSafeArray(config.Array):
+    """A ``config.Array`` that reads ``null`` as "no items".
+
+    pydoover's ``Array.load_data`` iterates the value straight away, and the
+    site writes ``null`` for a cleared optional field, which would stop the
+    app loading its config.
+    """
+
+    def load_data(self, data):
+        super().load_data(data or [])
+
+
+class DisplayRange(config.Object):
+    """One coloured band on the reading's gauge."""
+
+    label = config.String(
+        "Label",
+        description="Shown on the gauge for this band (e.g. Low, Normal). Optional.",
+        default="",
+        name="label",
+    )
+    # No numeric defaults: a row that is added and left blank is skipped, not
+    # turned into a real band.
+    min_val = config.Number(
+        "From",
+        description="Reading this band starts at, in the measurement units.",
+        default=None,
+        name="min_val",
+    )
+    max_val = config.Number(
+        "To",
+        description="Reading this band ends at, in the measurement units.",
+        default=None,
+        name="max_val",
+    )
+    colour = config.Enum(
+        "Colour",
+        description="Colour of this band on the gauge.",
+        default=RANGE_COLOURS[0],
+        choices=list(RANGE_COLOURS),
+        name="colour",
+    )
+
+
 class AlarmConfig(config.Object):
     alarm_enabled = config.Boolean(
         "Alarm Enabled",
@@ -185,6 +248,24 @@ class Sensor420maConfig(config.Schema):
         minimum=0.1,
         maximum=5.0,
     )
+    display_ranges = NullSafeArray(
+        "Display Ranges",
+        element=DisplayRange("Range"),
+        default=[],
+        description=(
+            "Optional coloured bands that turn the reading into a gauge, e.g. "
+            "0-1.3 red 'Low', 1.3-2.3 green 'Normal', 2.3-3.5 blue 'High'. The "
+            "bands set the span of the gauge. Leave empty for a plain reading."
+        ),
+        name="display_ranges",
+    )
+    gauge_type = config.Enum(
+        "Gauge Type",
+        description="Shape of the gauge drawn when Display Ranges are configured.",
+        default=GAUGE_RADIAL,
+        choices=GAUGE_TYPES,
+        name="gauge_type",
+    )
     alarm = AlarmConfig("Alarm", description="Alarm configuration")
     sensor_fault_alarm_enabled = config.Boolean(
         "Sensor Fault Alarm Enabled",
@@ -205,6 +286,30 @@ class Sensor420maConfig(config.Schema):
             "Range stay the defaults, and Reset puts them back."
         ),
     )
+
+    @property
+    def gauge_ranges(self) -> list[tuple[str, float, float, str]]:
+        """Configured bands as (label, low, high, colour), lowest first.
+
+        Rows missing either end, or with no width, are left out. A band entered
+        high-to-low is turned around.
+        """
+        bands = []
+        for element in self.display_ranges.elements:
+            low = _optional_value(element.min_val)
+            high = _optional_value(element.max_val)
+            if low is None or high is None or low == high:
+                continue
+            low, high = sorted((float(low), float(high)))
+            label = (_optional_value(element.label) or "").strip()
+            colour = _optional_value(element.colour) or RANGE_COLOURS[0]
+            bands.append((label, low, high, str(getattr(colour, "value", colour))))
+        return sorted(bands, key=lambda band: (band[1], band[2]))
+
+    @property
+    def gauge_is_linear(self) -> bool:
+        value = _optional_value(self.gauge_type)
+        return str(getattr(value, "value", value)) == GAUGE_LINEAR
 
     @property
     def alarm_type(self) -> AlarmType:
